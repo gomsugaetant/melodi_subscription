@@ -1,0 +1,18 @@
+{
+  "subscription.title": "Subscriptions & Plans",
+  "subscription.subtitle": "Autonomous management of recurring plans, subscriptions, renewals, and billing cycles.",
+  "subscription.refresh": "Refresh",
+  "subscription.new_plan": "New Plan",
+  "subscription.new_subscription": "New Subscription",
+  "subscription.tab_subscriptions": "Subscriptions",
+  "subscription.tab_plans": "Plans",
+  "subscription.tab_cycles": "Billing Cycles",
+  "subscription.kpi_total": "Total Subscriptions",
+  "subscription.kpi_active": "Active / Trial",
+  "subscription.kpi_past_due": "Past Due",
+  "subscription.kpi_revenue": "Active Revenue",
+  "subscription.save": "Save",
+  "subscription.cancel": "Cancel",
+  "subscription.renew": "Renew",
+  "subscription.terminate": "Cancel Subscription"
+}

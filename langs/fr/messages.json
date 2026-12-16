@@ -1,0 +1,18 @@
+{
+  "subscription.title": "Abonnements & Plans",
+  "subscription.subtitle": "Gestion autonome des offres, souscriptions récurrentes, renouvellements et cycles de facturation.",
+  "subscription.refresh": "Actualiser",
+  "subscription.new_plan": "Nouveau plan",
+  "subscription.new_subscription": "Nouvel abonnement",
+  "subscription.tab_subscriptions": "Abonnements",
+  "subscription.tab_plans": "Plans & Offres",
+  "subscription.tab_cycles": "Cycles",
+  "subscription.kpi_total": "Total abonnements",
+  "subscription.kpi_active": "Actifs / Essai",
+  "subscription.kpi_past_due": "En retard",
+  "subscription.kpi_revenue": "Revenu actif",
+  "subscription.save": "Enregistrer",
+  "subscription.cancel": "Annuler",
+  "subscription.renew": "Renouveler",
+  "subscription.terminate": "Résilier"
+}

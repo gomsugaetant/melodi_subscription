@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["router.ts"],
+  "sourcesContent": ["// @ts-nocheck\nimport { MelodiRouter } from '/static/base/melodiJS/index.js';\nimport { store } from './store.js?v=2';\n\nconst EmptyView = { template: '<div></div>' };\n\nexport const router = new MelodiRouter({\n  mode: 'hash',\n  routes: [\n    { path: '/', name: 'subscriptions', component: EmptyView },\n    { path: '/subscriptions', name: 'subscriptions', component: EmptyView },\n    { path: '/plans', name: 'plans', component: EmptyView },\n    { path: '/cycles', name: 'cycles', component: EmptyView },\n    { path: '*', name: 'subscriptions', component: EmptyView },\n  ],\n});\n\nrouter.afterEach((to: any) => {\n  const tab = (to?.name || 'subscriptions') as string;\n  store.commit('SET_TAB', tab);\n});\n"],
+  "mappings": "AACA,OAAS,gBAAAA,MAAoB,iCAC7B,OAAS,SAAAC,MAAa,iBAEtB,MAAMC,EAAY,CAAE,SAAU,aAAc,EAE/BC,EAAS,IAAIH,EAAa,CACrC,KAAM,OACN,OAAQ,CACN,CAAE,KAAM,IAAK,KAAM,gBAAiB,UAAWE,CAAU,EACzD,CAAE,KAAM,iBAAkB,KAAM,gBAAiB,UAAWA,CAAU,EACtE,CAAE,KAAM,SAAU,KAAM,QAAS,UAAWA,CAAU,EACtD,CAAE,KAAM,UAAW,KAAM,SAAU,UAAWA,CAAU,EACxD,CAAE,KAAM,IAAK,KAAM,gBAAiB,UAAWA,CAAU,CAC3D,CACF,CAAC,EAEDC,EAAO,UAAWC,GAAY,CAC5B,MAAMC,EAAOD,GAAI,MAAQ,gBACzBH,EAAM,OAAO,UAAWI,CAAG,CAC7B,CAAC",
+  "names": ["MelodiRouter", "store", "EmptyView", "router", "to", "tab"]
+}

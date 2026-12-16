@@ -1,0 +1,2 @@
+import{MelodiRouter as s}from"/static/base/melodiJS/index.js";import{store as e}from"./store.js?v=2";const t={template:"<div></div>"},p=new s({mode:"hash",routes:[{path:"/",name:"subscriptions",component:t},{path:"/subscriptions",name:"subscriptions",component:t},{path:"/plans",name:"plans",component:t},{path:"/cycles",name:"cycles",component:t},{path:"*",name:"subscriptions",component:t}]});p.afterEach(o=>{const n=o?.name||"subscriptions";e.commit("SET_TAB",n)});export{p as router};
+//# sourceMappingURL=router.js.map

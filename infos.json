@@ -1,0 +1,13 @@
+{
+  "name": "melodi_subscription",
+  "title": "MELODI Subscriptions",
+  "version": "1.0.0",
+  "description": "Module de base autonome de gestion des plans, abonnements récurrents, renouvellements, prorata et droits (entitlements).",
+  "author": "Byt3Lab",
+  "depends": ["base"],
+  "depends_python": [],
+  "commercial": {
+    "enabled": false,
+    "model": "free"
+  }
+}

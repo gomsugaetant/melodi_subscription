@@ -1,0 +1,45 @@
+<link rel="stylesheet" href="{{ _url('static', {'module': 'melodi_subscription', 'path': ['spa', 'subscription', 'subscription.css']}) }}">
+
+<div class="container-fluid py-3 px-3 px-md-4 melodi-subscription-spa">
+  <script type="application/json" id="melodi-subscription-i18n">{{ {
+    'title': t('subscription.title', 'Abonnements & Plans'),
+    'subtitle': t('subscription.subtitle', 'Gestion autonome des offres, souscriptions récurrentes, renouvellements et cycles de facturation.'),
+    'refresh': t('subscription.refresh', 'Actualiser'),
+    'newPlan': t('subscription.new_plan', 'Nouveau plan'),
+    'newSubscription': t('subscription.new_subscription', 'Nouvel abonnement'),
+    'tabSubscriptions': t('subscription.tab_subscriptions', 'Abonnements'),
+    'tabPlans': t('subscription.tab_plans', 'Plans & Offres'),
+    'tabCycles': t('subscription.tab_cycles', 'Cycles'),
+    'kpiTotal': t('subscription.kpi_total', 'Total abonnements'),
+    'kpiActive': t('subscription.kpi_active', 'Actifs / Essai'),
+    'kpiPastDue': t('subscription.kpi_past_due', 'En retard'),
+    'kpiRevenue': t('subscription.kpi_revenue', 'Revenu actif'),
+    'save': t('subscription.save', 'Enregistrer'),
+    'cancel': t('subscription.cancel', 'Annuler'),
+    'renew': t('subscription.renew', 'Renouveler'),
+    'terminate': t('subscription.terminate', 'Résilier')
+  } | tojson }}</script>
+
+  <div id="melodi-subscription-app">
+    {# Squelette serveur anti-FOUC #}
+    <div class="ds-card p-3 p-md-4">
+      <div class="d-flex flex-column flex-md-row justify-content-between gap-3 mb-4">
+        <div>
+          <div class="ds-skeleton-line mb-2" style="width: 220px; height: 28px;"></div>
+          <div class="ds-skeleton-line" style="width: 320px; height: 16px;"></div>
+        </div>
+        <div class="ds-skeleton-line" style="width: 180px; height: 40px;"></div>
+      </div>
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3"><div class="ds-skeleton-line" style="height: 76px;"></div></div>
+        <div class="col-6 col-md-3"><div class="ds-skeleton-line" style="height: 76px;"></div></div>
+        <div class="col-6 col-md-3"><div class="ds-skeleton-line" style="height: 76px;"></div></div>
+        <div class="col-6 col-md-3"><div class="ds-skeleton-line" style="height: 76px;"></div></div>
+      </div>
+      <div class="ds-skeleton-line mb-2" style="width: 100%; height: 48px;"></div>
+      <div class="ds-skeleton-line" style="width: 100%; height: 48px;"></div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="{{ _url('static', {'module': 'melodi_subscription', 'path': ['spa', 'subscription', 'app.js']}) }}"></script>
