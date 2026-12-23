@@ -7,6 +7,7 @@ class SubscriptionEventPayload(TypedDict, total=False):
     subscription_id: str
     reference: str
     plan_id: str
+    product_id: Optional[str]
     plan_code: str
     scope: str
     external_ref: Optional[str]

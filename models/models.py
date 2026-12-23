@@ -34,9 +34,11 @@ class SubscriptionPlanModel(BaseModel):
         CheckConstraint("price >= 0", name=f"ck_{SubscriptionTables.PLANS}_price_non_negative"),
         Index(f"ix_{SubscriptionTables.PLANS}_scope_active", "scope", "is_active"),
         Index(f"ix_{SubscriptionTables.PLANS}_external_ref", "external_ref"),
+        Index(f"ix_{SubscriptionTables.PLANS}_product_id", "product_id"),
     )
 
     plan_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    product_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)  # VirtualFK -> melodi_product
     code: Mapped[str] = mapped_column(String(120), nullable=False)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
@@ -101,9 +103,11 @@ class SubscriptionItemModel(BaseModel):
     __tablename__ = SubscriptionTables.SUBSCRIPTION_ITEMS
     __table_args__ = (
         Index(f"ix_{SubscriptionTables.SUBSCRIPTION_ITEMS}_subscription_id", "subscription_id"),
+        Index(f"ix_{SubscriptionTables.SUBSCRIPTION_ITEMS}_product_id", "product_id"),
     )
 
     item_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    product_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)  # VirtualFK -> melodi_product
     subscription_id: Mapped[str] = mapped_column(
         String(100),
         ForeignKey(

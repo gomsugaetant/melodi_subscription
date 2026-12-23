@@ -46,7 +46,7 @@ class SubscriptionService:
     def __init__(self, app, module=None):
         self.app = app
         self.module = module
-        self.plan_service = SubscriptionPlanService(app)
+        self.plan_service = SubscriptionPlanService(app, module)
 
     @staticmethod
     def to_dict(
@@ -79,6 +79,7 @@ class SubscriptionService:
             "updated_at": sub.updated_at.isoformat() if sub.updated_at else None,
         }
         if plan is not None:
+            payload["product_id"] = plan.product_id
             payload["plan_code"] = plan.code
             payload["plan_name"] = plan.name
             payload["scope"] = plan.scope
@@ -89,6 +90,7 @@ class SubscriptionService:
             payload["items"] = [
                 {
                     "item_id": it.item_id,
+                    "product_id": it.product_id,
                     "code": it.code,
                     "name": it.name,
                     "quantity": int(it.quantity or 1),
@@ -130,6 +132,7 @@ class SubscriptionService:
             "subscription_id": sub.subscription_id,
             "reference": sub.reference,
             "plan_id": plan.plan_id,
+            "product_id": plan.product_id,
             "plan_code": plan.code,
             "scope": plan.scope,
             "external_ref": plan.external_ref,
@@ -261,12 +264,14 @@ class SubscriptionService:
             )
 
         quantity = max(1, int(data.get("quantity") or 1))
-        total_amount = self.plan_service.compute_amount(plan, quantity)
+        catalog_total = self.plan_service.compute_amount(plan, quantity)
         unit_price = Decimal(str(plan.price or 0)).quantize(Decimal("0.01"))
+        billing_waived = bool(data.get("billing_waived", False)) or (data.get("billing_enabled") is False)
+        total_amount = Decimal("0.00") if billing_waived else catalog_total
 
         now = _utcnow()
-        start_trial = bool(data.get("start_trial", plan.trial_days > 0)) and plan.trial_days > 0
-        auto_activate = bool(data.get("auto_activate", True))
+        start_trial = (not billing_waived) and bool(data.get("start_trial", plan.trial_days > 0)) and plan.trial_days > 0
+        auto_activate = True if billing_waived else bool(data.get("auto_activate", True))
 
         if start_trial:
             status = "trialing"
@@ -286,6 +291,18 @@ class SubscriptionService:
         sub_id = data.get("subscription_id") or f"sub_{uuid.uuid4().hex[:12]}"
         ref = data.get("reference") or f"SUB-{now.strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
 
+        meta = data.get("metadata") if isinstance(data.get("metadata"), dict) else _safe_json_loads(data.get("metadata"), {})
+        if not isinstance(meta, dict):
+            meta = {}
+        if billing_waived:
+            meta = {
+                **meta,
+                "billing_waived": True,
+                "free_launch_grant": True,
+                "catalog_amount": float(catalog_total),
+            }
+        default_auto_renew = False if billing_waived else True
+
         sub = SubscriptionModel(
             subscription_id=sub_id,
             reference=ref,
@@ -302,9 +319,9 @@ class SubscriptionService:
             current_period_end=period_end,
             trial_ends_at=trial_ends_at,
             grace_until=grace_until,
-            auto_renew=bool(data.get("auto_renew", True)),
+            auto_renew=bool(data.get("auto_renew", default_auto_renew)),
             cancel_at_period_end=False,
-            metadata_json=_safe_json_dumps(data.get("metadata"), "{}"),
+            metadata_json=_safe_json_dumps(meta, "{}"),
         )
         session.add(sub)
 
@@ -318,6 +335,7 @@ class SubscriptionService:
             session.add(
                 SubscriptionItemModel(
                     item_id=f"sitem_{uuid.uuid4().hex[:12]}",
+                    product_id=str(raw_item.get("product_id") or "").strip() or None,
                     subscription_id=sub_id,
                     code=str(raw_item.get("code") or "addon"),
                     name=str(raw_item.get("name") or "Option"),
@@ -328,7 +346,7 @@ class SubscriptionService:
                 )
             )
 
-        if items_total > 0:
+        if items_total > 0 and not billing_waived:
             sub.total_amount = float((total_amount + items_total).quantize(Decimal("0.01")))
 
         cycle = SubscriptionBillingCycleModel(

@@ -41,9 +41,12 @@ function mountSubscriptionSpa() {
         plans: [] as any[],
         subscriptions: [] as any[],
         cycles: [] as any[],
+        catalogAvailable: false,
+        catalogProducts: [] as any[],
         planModalOpen: false,
         subModalOpen: false,
         planForm: {
+          product_id: '',
           code: '',
           name: '',
           scope: 'generic',
@@ -162,6 +165,7 @@ function mountSubscriptionSpa() {
                 <tr>
                   <th>Code</th>
                   <th>Nom</th>
+                  <th>Produit catalogue</th>
                   <th>Scope</th>
                   <th>Prix</th>
                   <th>Cycle</th>
@@ -172,6 +176,10 @@ function mountSubscriptionSpa() {
                 <tr v-for="plan in plans" :key="plan.plan_id">
                   <td><code>[[ plan.code ]]</code></td>
                   <td><strong>[[ plan.name ]]</strong></td>
+                  <td>
+                    <a v-if="plan.product_id" href="/admin/melodi_product/#/products" class="ds-badge text-decoration-none">[[ plan.product_id ]]</a>
+                    <span v-else class="text-muted small">-</span>
+                  </td>
                   <td>[[ plan.scope ]]</td>
                   <td>[[ plan.price ]] [[ plan.currency_code ]]</td>
                   <td>[[ plan.billing_interval ]]</td>
@@ -212,6 +220,12 @@ function mountSubscriptionSpa() {
           <div class="ds-card p-3 p-md-4 sub-modal-card">
             <h2 class="h5 mb-3">[[ labels.newPlan ]]</h2>
             <div class="row g-2 mb-3">
+              <div v-if="catalogAvailable" class="col-12">
+                <select class="ds-input w-100" v-model="planForm.product_id" @change="onCatalogProductSelected">
+                  <option value="">-- Créer automatiquement un produit dans melodi_product --</option>
+                  <option v-for="prod in catalogProducts" :key="prod.id" :value="prod.id">[[ prod.name ]] ([[ prod.sku ]] · [[ prod.unit_price ]] [[ prod.currency_code ]])</option>
+                </select>
+              </div>
               <div class="col-12 col-md-6"><input class="ds-input w-100" v-model="planForm.code" placeholder="Code (ex: pro_monthly)"></div>
               <div class="col-12 col-md-6"><input class="ds-input w-100" v-model="planForm.name" placeholder="Nom du plan"></div>
               <div class="col-6 col-md-4"><input type="number" class="ds-input w-100" v-model="planForm.price" placeholder="Prix"></div>
@@ -269,6 +283,18 @@ function mountSubscriptionSpa() {
         this.plans = Array.isArray(st.plans) ? [...st.plans] : [];
         this.subscriptions = Array.isArray(st.subscriptions) ? [...st.subscriptions] : [];
         this.cycles = Array.isArray(st.cycles) ? [...st.cycles] : [];
+        this.catalogAvailable = Boolean(st.catalogAvailable);
+        this.catalogProducts = Array.isArray(st.catalogProducts) ? [...st.catalogProducts] : [];
+      },
+      onCatalogProductSelected() {
+        const pid = this.planForm.product_id;
+        if (!pid) return;
+        const found = this.catalogProducts.find((p: any) => p.id === pid);
+        if (!found) return;
+        if (!this.planForm.code && found.sku) this.planForm.code = String(found.sku).toLowerCase();
+        if (!this.planForm.name && found.name) this.planForm.name = found.name;
+        if (!this.planForm.price && found.unit_price !== undefined) this.planForm.price = Number(found.unit_price);
+        if (found.currency_code) this.planForm.currency_code = found.currency_code;
       },
       async refreshAll() {
         this.loading = true;

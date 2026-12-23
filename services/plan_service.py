@@ -39,13 +39,86 @@ def _safe_json_dumps(value: Any, default: str = "{}") -> str:
 class SubscriptionPlanService:
     """Service de gestion des plans d'abonnement génériques."""
 
-    def __init__(self, app):
+    def __init__(self, app, module=None):
         self.app = app
+        self.module = module
+
+    async def _fetch_catalog_product(self, product_id: str) -> Optional[dict[str, Any]]:
+        if not self.module or not product_id:
+            return None
+        resolved: Optional[dict[str, Any]] = None
+
+        async def _load():
+            nonlocal resolved
+            res = await self.module.execute_action("melodi_product", "products.get", {"product_id": product_id})
+            if isinstance(res, dict) and res.get("id"):
+                resolved = res
+
+        try:
+            await self.module.integration_with_module("melodi_product", _load)
+        except Exception as exc:
+            error_tracker = getattr(self.app, "error_tracker", None)
+            if error_tracker:
+                await error_tracker.capture_exception(
+                    exc,
+                    code="melodi_subscription.product_fetch_failed",
+                    context={"product_id": product_id},
+                )
+        return resolved
+
+    async def _sync_plan_to_catalog(self, plan: SubscriptionPlanModel) -> Optional[str]:
+        if not self.module:
+            return plan.product_id
+        saved_id: Optional[str] = plan.product_id
+
+        async def _save():
+            nonlocal saved_id
+            payload: dict[str, Any] = {
+                "sku": plan.code.upper(),
+                "name": plan.name,
+                "description": plan.description or "",
+                "product_type": "subscription",
+                "unit_price": float(plan.price or 0),
+                "currency_code": plan.currency_code or "XAF",
+                "is_sellable": True,
+                "is_purchasable": False,
+                "track_inventory": False,
+                "is_active": bool(plan.is_active),
+                "source_module": "melodi_subscription",
+                "source_entity_type": "subscription_plan",
+                "source_entity_id": plan.plan_id,
+                "source_reference": plan.code,
+                "source_url": "/admin/melodi_subscription/#/plans",
+                "metadata": {
+                    "plan_id": plan.plan_id,
+                    "billing_interval": plan.billing_interval,
+                    "pricing_model": plan.pricing_model,
+                    "scope": plan.scope,
+                },
+            }
+            if plan.product_id:
+                payload["id"] = plan.product_id
+            res = await self.module.execute_action("melodi_product", "products.save", payload)
+            if isinstance(res, dict) and res.get("id"):
+                saved_id = str(res["id"])
+
+        try:
+            await self.module.integration_with_module("melodi_product", _save)
+        except Exception as exc:
+            error_tracker = getattr(self.app, "error_tracker", None)
+            if error_tracker:
+                await error_tracker.capture_exception(
+                    exc,
+                    code="melodi_subscription.product_sync_failed",
+                    context={"plan_id": plan.plan_id, "product_id": plan.product_id},
+                )
+        return saved_id
 
     @staticmethod
     def to_dict(plan: SubscriptionPlanModel) -> dict[str, Any]:
         return {
             "plan_id": plan.plan_id,
+            "product_id": plan.product_id,
             "code": plan.code,
             "name": plan.name,
             "description": plan.description or "",
@@ -117,8 +190,15 @@ class SubscriptionPlanService:
         return None
 
     async def create_plan(self, session, data: dict[str, Any]) -> SubscriptionPlanModel:
-        code = str(data.get("code") or "").strip().lower().replace(" ", "_")
-        name = str(data.get("name") or "").strip()
+        product_id = str(data.get("product_id") or "").strip() or None
+        catalog_product: Optional[dict[str, Any]] = None
+        if product_id:
+            catalog_product = await self._fetch_catalog_product(product_id)
+
+        raw_code = data.get("code") or (catalog_product.get("sku") if catalog_product else "")
+        raw_name = data.get("name") or (catalog_product.get("name") if catalog_product else "")
+        code = str(raw_code or "").strip().lower().replace(" ", "_")
+        name = str(raw_name or "").strip()
         if not code or not name:
             raise MelodiBusinessError(
                 "Le code et le nom du plan sont obligatoires.",
@@ -139,7 +219,10 @@ class SubscriptionPlanService:
                 code="melodi_subscription.invalid_billing_interval",
             )
 
-        price = Decimal(str(data.get("price", 0)))
+        raw_price = data.get("price")
+        if raw_price is None and catalog_product is not None:
+            raw_price = catalog_product.get("unit_price", 0)
+        price = Decimal(str(raw_price if raw_price is not None else 0))
         if price < 0:
             raise MelodiBusinessError(
                 "Le prix d'un plan ne peut pas être négatif.",
@@ -153,28 +236,54 @@ class SubscriptionPlanService:
                 code="melodi_subscription.duplicate_plan_code",
             )
 
+        description = data.get("description")
+        if description is None and catalog_product is not None:
+            description = catalog_product.get("description")
+        currency_code = data.get("currency_code") or (
+            catalog_product.get("currency_code") if catalog_product else "XAF"
+        )
+        is_active = data.get("is_active")
+        if is_active is None:
+            is_active = catalog_product.get("is_active", True) if catalog_product else True
+
         plan = SubscriptionPlanModel(
             plan_id=data.get("plan_id") or f"plan_{uuid.uuid4().hex[:12]}",
+            product_id=product_id,
             code=code,
             name=name,
-            description=data.get("description"),
+            description=description,
             scope=str(data.get("scope") or "generic").strip().lower(),
             external_ref=data.get("external_ref"),
             pricing_model=pricing_model,
             price=float(price),
-            currency_code=str(data.get("currency_code") or "XAF").strip().upper(),
+            currency_code=str(currency_code or "XAF").strip().upper(),
             billing_interval=billing_interval,
             trial_days=max(0, int(data.get("trial_days") or 0)),
             grace_days=max(0, int(data.get("grace_days") if data.get("grace_days") is not None else 14)),
             entitlements_json=_safe_json_dumps(data.get("entitlements") or data.get("entitlements_json"), "{}"),
             metadata_json=_safe_json_dumps(data.get("metadata") or data.get("metadata_json"), "{}"),
-            is_active=bool(data.get("is_active", True)),
+            is_active=bool(is_active),
         )
         session.add(plan)
         await session.flush()
+
+        sync_to_catalog = bool(data.get("sync_to_catalog", True))
+        if not plan.product_id and sync_to_catalog:
+            synced_pid = await self._sync_plan_to_catalog(plan)
+            if synced_pid:
+                plan.product_id = synced_pid
+                await session.flush()
+
         return plan
 
-    async def update_plan(self, session, plan_id: str, data: dict[str, Any]) -> SubscriptionPlanModel:
+    async def update_plan(
+        self,
+        session,
+        plan_id: str,
+        data: dict[str, Any],
+        *,
+        sync_to_catalog: Optional[bool] = None,
+    ) -> SubscriptionPlanModel:
         plan = await self.get_plan(session, plan_id=plan_id)
         if not plan:
             raise MelodiBusinessError(
@@ -182,6 +291,19 @@ class SubscriptionPlanService:
                 code="melodi_subscription.plan_not_found",
                 http_status=404,
             )
+
+        if "product_id" in data:
+            new_pid = str(data.get("product_id") or "").strip() or None
+            plan.product_id = new_pid
+            if new_pid:
+                catalog_product = await self._fetch_catalog_product(new_pid)
+                if catalog_product:
+                    if not data.get("name"):
+                        plan.name = str(catalog_product.get("name") or plan.name).strip()
+                    if "price" not in data and catalog_product.get("unit_price") is not None:
+                        plan.price = float(Decimal(str(catalog_product["unit_price"])))
+                    if not data.get("currency_code") and catalog_product.get("currency_code"):
+                        plan.currency_code = str(catalog_product["currency_code"]).strip().upper()
 
         if "name" in data and data["name"]:
             plan.name = str(data["name"]).strip()
@@ -221,7 +343,43 @@ class SubscriptionPlanService:
 
         plan.updated_at = datetime.now(timezone.utc)
         await session.flush()
+
+        should_sync = bool(data.get("sync_to_catalog", True)) if sync_to_catalog is None else sync_to_catalog
+        if should_sync and plan.product_id:
+            await self._sync_plan_to_catalog(plan)
+
         return plan
+
+    async def sync_from_product(self, session, product_payload: dict[str, Any]) -> int:
+        """Synchronise les plans liés lorsqu'un produit est modifié dans melodi_product."""
+        product_id = str((product_payload or {}).get("id") or "").strip()
+        if not product_id:
+            return 0
+        stmt = select(SubscriptionPlanModel).where(SubscriptionPlanModel.product_id == product_id)
+        res = await session.execute(stmt)
+        plans = list(res.scalars().all())
+        if not plans:
+            return 0
+        now = datetime.now(timezone.utc)
+        for plan in plans:
+            if product_payload.get("name"):
+                plan.name = str(product_payload["name"]).strip()
+            if "description" in product_payload:
+                plan.description = product_payload.get("description")
+            if product_payload.get("unit_price") is not None:
+                try:
+                    price = Decimal(str(product_payload["unit_price"]))
+                    if price >= 0:
+                        plan.price = float(price)
+                except Exception:
+                    pass
+            if product_payload.get("currency_code"):
+                plan.currency_code = str(product_payload["currency_code"]).strip().upper()
+            if "is_active" in product_payload and product_payload["is_active"] is not None:
+                plan.is_active = bool(product_payload["is_active"])
+            plan.updated_at = now
+        await session.flush()
+        return len(plans)
 
     async def delete_plan(self, session, plan_id: str) -> bool:
         plan = await self.get_plan(session, plan_id=plan_id)

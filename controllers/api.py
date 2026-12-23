@@ -36,8 +36,38 @@ class SubscriptionAPIController:
 
     @staticmethod
     @require_permission("melodi_subscription.subscription:read")
+    async def list_catalog_products(request: Request, response: Response):
+        """Retourne les produits de type abonnement depuis melodi_product s'il est installé."""
+        available = False
+        items: list[dict[str, Any]] = []
+        search = request.query.get("search")
+
+        async def _load():
+            nonlocal available, items
+            available = True
+            res = await request.module.execute_action(
+                "melodi_product",
+                "products.list",
+                {"product_type": "subscription", "active_only": True, "search": search, "limit": 200},
+            )
+            if isinstance(res, dict) and isinstance(res.get("items"), list):
+                items = res["items"]
+
+        try:
+            await request.module.integration_with_module("melodi_product", _load)
+        except Exception:
+            available = False
+            items = []
+
+        return _json_response(
+            response,
+            {"success": True, "data": {"available": available, "items": items}, "meta": {"total": len(items)}},
+        )
+
+    @staticmethod
+    @require_permission("melodi_subscription.subscription:read")
     async def list_plans(request: Request, response: Response):
-        service = SubscriptionPlanService(request.app)
+        service = SubscriptionPlanService(request.app, request.module)
         scope = request.query.get("scope")
         external_ref = request.query.get("external_ref")
         active_only = str(request.query.get("active_only", "")).lower() in ("1", "true", "yes")
@@ -57,7 +87,7 @@ class SubscriptionAPIController:
     @require_permission("melodi_subscription.subscription:write")
     async def create_plan(request: Request, response: Response):
         body = await _parse_body(request)
-        service = SubscriptionPlanService(request.app)
+        service = SubscriptionPlanService(request.app, request.module)
         try:
             async with request.app.db.get_session() as session:
                 plan = await service.create_plan(session, body)
@@ -76,7 +106,7 @@ class SubscriptionAPIController:
     async def update_plan(request: Request, response: Response, plan_id: str = ""):
         body = await _parse_body(request)
         target_id = plan_id or request.query.get("id") or body.get("plan_id") or ""
-        service = SubscriptionPlanService(request.app)
+        service = SubscriptionPlanService(request.app, request.module)
         try:
             async with request.app.db.get_session() as session:
                 plan = await service.update_plan(session, target_id, body)
@@ -94,7 +124,7 @@ class SubscriptionAPIController:
     @require_permission("melodi_subscription.subscription:write")
     async def delete_plan(request: Request, response: Response, plan_id: str = ""):
         target_id = plan_id or request.query.get("id") or ""
-        service = SubscriptionPlanService(request.app)
+        service = SubscriptionPlanService(request.app, request.module)
         try:
             async with request.app.db.get_session() as session:
                 await service.delete_plan(session, target_id)

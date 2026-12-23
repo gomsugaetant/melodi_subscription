@@ -25,6 +25,8 @@ export const store = new MelodiStore({
     plans: [] as any[],
     subscriptions: [] as any[],
     cycles: [] as any[],
+    catalogAvailable: false,
+    catalogProducts: [] as any[],
   },
   mutations: {
     SET_LOADING(state: any, val: boolean) {
@@ -51,6 +53,10 @@ export const store = new MelodiStore({
     SET_CYCLES(state: any, cycles: any[]) {
       state.cycles = cycles || [];
     },
+    SET_CATALOG_PRODUCTS(state: any, payload: { available?: boolean; items?: any[] }) {
+      state.catalogAvailable = Boolean(payload?.available);
+      state.catalogProducts = Array.isArray(payload?.items) ? payload.items : [];
+    },
   },
   actions: {
     async fetchAll({ commit, state }: any) {
@@ -58,16 +64,18 @@ export const store = new MelodiStore({
       commit('SET_ERROR', null);
       try {
         const api = (window as any).melodi.api;
-        const [statsRes, plansRes, subsRes, cyclesRes] = await Promise.all([
+        const [statsRes, plansRes, subsRes, cyclesRes, catalogRes] = await Promise.all([
           api.get(`${API_BASE}/stats`, { cache: { strategy: 'network-first', tags: ['subscriptions'] } }),
           api.get(`${API_BASE}/plans`, { params: state.search ? { search: state.search } : {}, cache: { strategy: 'stale-while-revalidate', tags: ['subscription_plans'] } }),
           api.get(`${API_BASE}/subscriptions`, { params: state.search ? { search: state.search } : {}, cache: { strategy: 'network-first', tags: ['subscriptions'] } }),
           api.get(`${API_BASE}/cycles`, { cache: { strategy: 'network-first', tags: ['subscriptions'] } }),
+          api.get(`${API_BASE}/catalog-products`, { cache: { strategy: 'stale-while-revalidate', tags: ['subscription_catalog_products'] } }).catch(() => ({ data: { available: false, items: [] } })),
         ]);
         commit('SET_STATS', unwrapData(statsRes, {}));
         commit('SET_PLANS', unwrapData(plansRes, []));
         commit('SET_SUBSCRIPTIONS', unwrapData(subsRes, []));
         commit('SET_CYCLES', unwrapData(cyclesRes, []));
+        commit('SET_CATALOG_PRODUCTS', unwrapData(catalogRes, { available: false, items: [] }));
       } catch (err: any) {
         commit('SET_ERROR', err?.message || 'Erreur lors du chargement des abonnements.');
         if ((window as any).melodi?.errorTracker) {

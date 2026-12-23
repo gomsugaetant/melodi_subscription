@@ -38,6 +38,20 @@ class SubscriptionModule(ApplicationModule):
                 SubscriptionBillingCycleModel,
             ]
         )
+        # Migration idempotente des colonnes VirtualFK product_id sur les bases existantes
+        from sqlalchemy import text
+        from modules.melodi_subscription.config import SubscriptionTables
+
+        async with self.app.db.get_session() as session:
+            for col_sql in (
+                f"ALTER TABLE {SubscriptionTables.PLANS} ADD COLUMN IF NOT EXISTS product_id VARCHAR(64)",
+                f"ALTER TABLE {SubscriptionTables.SUBSCRIPTION_ITEMS} ADD COLUMN IF NOT EXISTS product_id VARCHAR(64)",
+            ):
+                try:
+                    await session.execute(text(col_sql))
+                except Exception:
+                    pass
+            await session.commit()
 
     def _register_actions(self) -> None:
         self.add_action("subscription.plan.create", self.action_plan_create)
@@ -57,6 +71,7 @@ class SubscriptionModule(ApplicationModule):
     def _register_routes(self) -> None:
         for router in (self.api_router, self.api_admin_router):
             router.add_route("/stats", SubscriptionAPIController.stats, methods=["GET"])
+            router.add_route("/catalog-products", SubscriptionAPIController.list_catalog_products, methods=["GET"])
             router.add_route("/plans", SubscriptionAPIController.list_plans, methods=["GET"])
             router.add_route("/plans", SubscriptionAPIController.create_plan, methods=["POST"])
             router.add_route("/plans/<plan_id>", SubscriptionAPIController.update_plan, methods=["PUT", "POST"])
@@ -109,6 +124,40 @@ class SubscriptionModule(ApplicationModule):
             ],
         )
 
+    async def _integrate_with_product(self) -> None:
+        from modules.melodi_subscription.config import SubscriptionTables
+
+        await self.register_virtual_fk(
+            target_module="melodi_product",
+            hook_name="product.before_delete",
+            source_table=SubscriptionTables.PLANS,
+            source_column="product_id",
+            target_table="ml_melodi_product_products",
+            target_column="id",
+            on_delete="RESTRICT",
+            description="Empêche la suppression d'un produit catalogue lié à un plan d'abonnement.",
+        )
+        await self.register_virtual_fk(
+            target_module="melodi_product",
+            hook_name="product.before_delete",
+            source_table=SubscriptionTables.SUBSCRIPTION_ITEMS,
+            source_column="product_id",
+            target_table="ml_melodi_product_products",
+            target_column="id",
+            on_delete="RESTRICT",
+            description="Empêche la suppression d'un produit catalogue lié à un add-on d'abonnement.",
+        )
+        self.add_event_listener("melodi_product", "product.updated", self._on_product_updated)
+
+    async def _on_product_updated(self, payload: dict[str, Any]) -> None:
+        if not isinstance(payload, dict) or not payload.get("id"):
+            return
+        service = SubscriptionPlanService(self.app, self)
+        async with self.app.db.get_session() as session:
+            updated_count = await service.sync_from_product(session, payload)
+            if updated_count > 0:
+                await session.commit()
+
     async def _integrate_with_payment(self) -> None:
         self.add_event_listener("melodi_payment", "payment.completed", self._on_payment_completed)
         self.add_event_listener("melodi_payment", "payment.refunded", self._on_payment_refunded)
@@ -143,19 +192,20 @@ class SubscriptionModule(ApplicationModule):
         self._register_actions()
         self._register_routes()
         self._register_navigation()
+        await self.integration_with_module("melodi_product", self._integrate_with_product)
         await self.integration_with_module("melodi_payment", self._integrate_with_payment)
 
     # --- Inter-module Actions ---
 
     async def action_plan_create(self, payload: dict[str, Any]) -> dict[str, Any]:
-        service = SubscriptionPlanService(self.app)
+        service = SubscriptionPlanService(self.app, self)
         async with self.app.db.get_session() as session:
             plan = await service.create_plan(session, payload or {})
             await session.commit()
             return service.to_dict(plan)
 
     async def action_plan_update(self, payload: dict[str, Any]) -> dict[str, Any]:
-        service = SubscriptionPlanService(self.app)
+        service = SubscriptionPlanService(self.app, self)
         plan_id = str((payload or {}).get("plan_id") or "")
         async with self.app.db.get_session() as session:
             plan = await service.update_plan(session, plan_id, payload or {})
@@ -163,7 +213,7 @@ class SubscriptionModule(ApplicationModule):
             return service.to_dict(plan)
 
     async def action_plan_get(self, payload: dict[str, Any]) -> dict[str, Any] | None:
-        service = SubscriptionPlanService(self.app)
+        service = SubscriptionPlanService(self.app, self)
         async with self.app.db.get_session(read_only=True) as session:
             plan = await service.get_plan(
                 session,
@@ -173,7 +223,7 @@ class SubscriptionModule(ApplicationModule):
             return service.to_dict(plan) if plan else None
 
     async def action_plan_list(self, payload: dict[str, Any]) -> list[dict[str, Any]]:
-        service = SubscriptionPlanService(self.app)
+        service = SubscriptionPlanService(self.app, self)
         data = payload or {}
         async with self.app.db.get_session(read_only=True) as session:
             plans = await service.list_plans(
