@@ -65,7 +65,42 @@ function mountSubscriptionSpa() {
           subscriber_label: '',
           quantity: 1,
         },
+        subPage: 1,
+        subPerPage: 20,
+        planPage: 1,
+        planPerPage: 20,
+        cyclePage: 1,
+        cyclePerPage: 20,
       };
+    },
+    computed: {
+      paginatedSubscriptions(): any[] {
+        const list = this.subscriptions || [];
+        const helper = (window as any).melodi?.pagination;
+        if (helper && typeof helper.slice === 'function') {
+          return helper.slice(list, this.subPage, this.subPerPage);
+        }
+        const start = (this.subPage - 1) * this.subPerPage;
+        return list.slice(start, start + this.subPerPage);
+      },
+      paginatedPlans(): any[] {
+        const list = this.plans || [];
+        const helper = (window as any).melodi?.pagination;
+        if (helper && typeof helper.slice === 'function') {
+          return helper.slice(list, this.planPage, this.planPerPage);
+        }
+        const start = (this.planPage - 1) * this.planPerPage;
+        return list.slice(start, start + this.planPerPage);
+      },
+      paginatedCycles(): any[] {
+        const list = this.cycles || [];
+        const helper = (window as any).melodi?.pagination;
+        if (helper && typeof helper.slice === 'function') {
+          return helper.slice(list, this.cyclePage, this.cyclePerPage);
+        }
+        const start = (this.cyclePage - 1) * this.cyclePerPage;
+        return list.slice(start, start + this.cyclePerPage);
+      },
     },
     template: `
       <div>
@@ -142,7 +177,7 @@ function mountSubscriptionSpa() {
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="sub in subscriptions" :key="sub.subscription_id">
+                <tr v-for="sub in paginatedSubscriptions" :key="sub.subscription_id">
                   <td><strong>[[ sub.reference ]]</strong></td>
                   <td>[[ sub.subscriber_label ]]</td>
                   <td>[[ sub.plan_name || sub.plan_code ]]</td>
@@ -156,6 +191,13 @@ function mountSubscriptionSpa() {
               </tbody>
             </table>
           </div>
+          <ds-pagination
+            :page="subPage"
+            :per-page="subPerPage"
+            :total="subscriptions.length"
+            @page-change="onSubPageChange"
+            @per-page-change="onSubPerPageChange"
+          ></ds-pagination>
         </div>
 
         <div v-show="activeTab === 'plans'" class="ds-card p-3">
@@ -173,7 +215,7 @@ function mountSubscriptionSpa() {
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="plan in plans" :key="plan.plan_id">
+                <tr v-for="plan in paginatedPlans" :key="plan.plan_id">
                   <td><code>[[ plan.code ]]</code></td>
                   <td><strong>[[ plan.name ]]</strong></td>
                   <td>
@@ -188,6 +230,13 @@ function mountSubscriptionSpa() {
               </tbody>
             </table>
           </div>
+          <ds-pagination
+            :page="planPage"
+            :per-page="planPerPage"
+            :total="plans.length"
+            @page-change="onPlanPageChange"
+            @per-page-change="onPlanPerPageChange"
+          ></ds-pagination>
         </div>
 
         <div v-show="activeTab === 'cycles'" class="ds-card p-3">
@@ -203,7 +252,7 @@ function mountSubscriptionSpa() {
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="c in cycles" :key="c.cycle_id">
+                <tr v-for="c in paginatedCycles" :key="c.cycle_id">
                   <td><code>[[ c.cycle_id ]]</code></td>
                   <td>[[ c.subscription_id ]]</td>
                   <td>[[ c.amount ]] [[ c.currency_code ]]</td>
@@ -213,6 +262,13 @@ function mountSubscriptionSpa() {
               </tbody>
             </table>
           </div>
+          <ds-pagination
+            :page="cyclePage"
+            :per-page="cyclePerPage"
+            :total="cycles.length"
+            @page-change="onCyclePageChange"
+            @per-page-change="onCyclePerPageChange"
+          ></ds-pagination>
         </div>
 
         <!-- Modal Nouveau Plan -->
@@ -305,6 +361,27 @@ function mountSubscriptionSpa() {
         this.activeTab = tab;
         this.$store.commit('SET_TAB', tab);
         this.$router.push(`/${tab}`);
+      },
+      onSubPageChange(e: CustomEvent) {
+        this.subPage = Number(e?.detail?.page) || 1;
+      },
+      onSubPerPageChange(e: CustomEvent) {
+        this.subPerPage = Number(e?.detail?.perPage) || 20;
+        this.subPage = 1;
+      },
+      onPlanPageChange(e: CustomEvent) {
+        this.planPage = Number(e?.detail?.page) || 1;
+      },
+      onPlanPerPageChange(e: CustomEvent) {
+        this.planPerPage = Number(e?.detail?.perPage) || 20;
+        this.planPage = 1;
+      },
+      onCyclePageChange(e: CustomEvent) {
+        this.cyclePage = Number(e?.detail?.page) || 1;
+      },
+      onCyclePerPageChange(e: CustomEvent) {
+        this.cyclePerPage = Number(e?.detail?.perPage) || 20;
+        this.cyclePage = 1;
       },
       async submitPlan() {
         await this.$store.dispatch('createPlan', { ...this.planForm });

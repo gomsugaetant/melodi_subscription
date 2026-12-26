@@ -1,4 +1,4 @@
-import{createApp as o}from"/static/base/melodiJS/index.js";import{store as c}from"./store.js?v=2";import{router as d}from"./router.js?v=2";function r(){const e=document.getElementById("melodi-subscription-i18n");if(!e)return{};try{return JSON.parse(e.textContent||"{}")}catch{return{}}}function p(e,a){const i=window._url;if(typeof i=="function")return i("icons",a?{name:e,fill:a}:{name:e});const t=new URLSearchParams({name:e});return a&&t.set("fill",a),`/static_base_icons?${t.toString()}`}function n(){if(!document.getElementById("melodi-subscription-app"))return;const a=r(),i=o({data(){return{labels:a,loading:!1,error:null,activeTab:"subscriptions",kpiTotal:"0",kpiActive:"0",kpiPastDue:"0",kpiRevenue:"0",plans:[],subscriptions:[],cycles:[],catalogAvailable:!1,catalogProducts:[],planModalOpen:!1,subModalOpen:!1,planForm:{product_id:"",code:"",name:"",scope:"generic",pricing_model:"fixed",price:0,currency_code:"XAF",billing_interval:"monthly",trial_days:0,grace_days:14,entitlements_json:"{}"},subForm:{plan_id:"",subscriber_type:"organization",subscriber_id:"",subscriber_label:"",quantity:1}}},template:`
+import{createApp as c}from"/static/base/melodiJS/index.js";import{store as o}from"./store.js?v=2";import{router as d}from"./router.js?v=2";function r(){const a=document.getElementById("melodi-subscription-i18n");if(!a)return{};try{return JSON.parse(a.textContent||"{}")}catch{return{}}}function p(a,i){const n=window._url;if(typeof n=="function")return n("icons",i?{name:a,fill:i}:{name:a});const t=new URLSearchParams({name:a});return i&&t.set("fill",i),`/static_base_icons?${t.toString()}`}function l(){if(!document.getElementById("melodi-subscription-app"))return;const i=r(),n=c({data(){return{labels:i,loading:!1,error:null,activeTab:"subscriptions",kpiTotal:"0",kpiActive:"0",kpiPastDue:"0",kpiRevenue:"0",plans:[],subscriptions:[],cycles:[],catalogAvailable:!1,catalogProducts:[],planModalOpen:!1,subModalOpen:!1,planForm:{product_id:"",code:"",name:"",scope:"generic",pricing_model:"fixed",price:0,currency_code:"XAF",billing_interval:"monthly",trial_days:0,grace_days:14,entitlements_json:"{}"},subForm:{plan_id:"",subscriber_type:"organization",subscriber_id:"",subscriber_label:"",quantity:1},subPage:1,subPerPage:20,planPage:1,planPerPage:20,cyclePage:1,cyclePerPage:20}},computed:{paginatedSubscriptions(){const t=this.subscriptions||[],s=window.melodi?.pagination;if(s&&typeof s.slice=="function")return s.slice(t,this.subPage,this.subPerPage);const e=(this.subPage-1)*this.subPerPage;return t.slice(e,e+this.subPerPage)},paginatedPlans(){const t=this.plans||[],s=window.melodi?.pagination;if(s&&typeof s.slice=="function")return s.slice(t,this.planPage,this.planPerPage);const e=(this.planPage-1)*this.planPerPage;return t.slice(e,e+this.planPerPage)},paginatedCycles(){const t=this.cycles||[],s=window.melodi?.pagination;if(s&&typeof s.slice=="function")return s.slice(t,this.cyclePage,this.cyclePerPage);const e=(this.cyclePage-1)*this.cyclePerPage;return t.slice(e,e+this.cyclePerPage)}},template:`
       <div>
         <div class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-center gap-3 mb-3">
           <div>
@@ -73,7 +73,7 @@ import{createApp as o}from"/static/base/melodiJS/index.js";import{store as c}fro
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="sub in subscriptions" :key="sub.subscription_id">
+                <tr v-for="sub in paginatedSubscriptions" :key="sub.subscription_id">
                   <td><strong>[[ sub.reference ]]</strong></td>
                   <td>[[ sub.subscriber_label ]]</td>
                   <td>[[ sub.plan_name || sub.plan_code ]]</td>
@@ -87,6 +87,13 @@ import{createApp as o}from"/static/base/melodiJS/index.js";import{store as c}fro
               </tbody>
             </table>
           </div>
+          <ds-pagination
+            :page="subPage"
+            :per-page="subPerPage"
+            :total="subscriptions.length"
+            @page-change="onSubPageChange"
+            @per-page-change="onSubPerPageChange"
+          ></ds-pagination>
         </div>
 
         <div v-show="activeTab === 'plans'" class="ds-card p-3">
@@ -104,7 +111,7 @@ import{createApp as o}from"/static/base/melodiJS/index.js";import{store as c}fro
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="plan in plans" :key="plan.plan_id">
+                <tr v-for="plan in paginatedPlans" :key="plan.plan_id">
                   <td><code>[[ plan.code ]]</code></td>
                   <td><strong>[[ plan.name ]]</strong></td>
                   <td>
@@ -119,6 +126,13 @@ import{createApp as o}from"/static/base/melodiJS/index.js";import{store as c}fro
               </tbody>
             </table>
           </div>
+          <ds-pagination
+            :page="planPage"
+            :per-page="planPerPage"
+            :total="plans.length"
+            @page-change="onPlanPageChange"
+            @per-page-change="onPlanPerPageChange"
+          ></ds-pagination>
         </div>
 
         <div v-show="activeTab === 'cycles'" class="ds-card p-3">
@@ -134,7 +148,7 @@ import{createApp as o}from"/static/base/melodiJS/index.js";import{store as c}fro
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="c in cycles" :key="c.cycle_id">
+                <tr v-for="c in paginatedCycles" :key="c.cycle_id">
                   <td><code>[[ c.cycle_id ]]</code></td>
                   <td>[[ c.subscription_id ]]</td>
                   <td>[[ c.amount ]] [[ c.currency_code ]]</td>
@@ -144,6 +158,13 @@ import{createApp as o}from"/static/base/melodiJS/index.js";import{store as c}fro
               </tbody>
             </table>
           </div>
+          <ds-pagination
+            :page="cyclePage"
+            :per-page="cyclePerPage"
+            :total="cycles.length"
+            @page-change="onCyclePageChange"
+            @per-page-change="onCyclePerPageChange"
+          ></ds-pagination>
         </div>
 
         <!-- Modal Nouveau Plan -->
@@ -198,5 +219,5 @@ import{createApp as o}from"/static/base/melodiJS/index.js";import{store as c}fro
           </div>
         </div>
       </div>
-    `,methods:{icon(t,s){return p(t,s)},syncFromStore(){const t=this.$store.state;this.loading=!!t.loading,this.error=t.error||null,this.kpiTotal=String(t.stats?.total??0),this.kpiActive=String(t.stats?.active??0),this.kpiPastDue=String(t.stats?.past_due??0),this.kpiRevenue=String(t.stats?.active_revenue??0),this.plans=Array.isArray(t.plans)?[...t.plans]:[],this.subscriptions=Array.isArray(t.subscriptions)?[...t.subscriptions]:[],this.cycles=Array.isArray(t.cycles)?[...t.cycles]:[],this.catalogAvailable=!!t.catalogAvailable,this.catalogProducts=Array.isArray(t.catalogProducts)?[...t.catalogProducts]:[]},onCatalogProductSelected(){const t=this.planForm.product_id;if(!t)return;const s=this.catalogProducts.find(l=>l.id===t);s&&(!this.planForm.code&&s.sku&&(this.planForm.code=String(s.sku).toLowerCase()),!this.planForm.name&&s.name&&(this.planForm.name=s.name),!this.planForm.price&&s.unit_price!==void 0&&(this.planForm.price=Number(s.unit_price)),s.currency_code&&(this.planForm.currency_code=s.currency_code))},async refreshAll(){this.loading=!0,await this.$store.dispatch("fetchAll"),this.syncFromStore()},goTab(t){this.activeTab=t,this.$store.commit("SET_TAB",t),this.$router.push(`/${t}`)},async submitPlan(){await this.$store.dispatch("createPlan",{...this.planForm}),this.syncFromStore(),this.planModalOpen=!1},async submitSubscription(){await this.$store.dispatch("createSubscription",{...this.subForm}),this.syncFromStore(),this.subModalOpen=!1},async renewSub(t){await this.$store.dispatch("renewSubscription",t),this.syncFromStore()},async cancelSub(t){await this.$store.dispatch("cancelSubscription",t),this.syncFromStore()}},mounted(){const t=(window.location.hash||"").replace(/^#\/?/,"").split("?")[0];["subscriptions","plans","cycles"].includes(t)&&(this.activeTab=t,this.$store.commit("SET_TAB",t)),this.refreshAll()}});i.use(c),i.use(d),i.mount("#melodi-subscription-app")}document.readyState==="loading"?document.addEventListener("DOMContentLoaded",n):n();
+    `,methods:{icon(t,s){return p(t,s)},syncFromStore(){const t=this.$store.state;this.loading=!!t.loading,this.error=t.error||null,this.kpiTotal=String(t.stats?.total??0),this.kpiActive=String(t.stats?.active??0),this.kpiPastDue=String(t.stats?.past_due??0),this.kpiRevenue=String(t.stats?.active_revenue??0),this.plans=Array.isArray(t.plans)?[...t.plans]:[],this.subscriptions=Array.isArray(t.subscriptions)?[...t.subscriptions]:[],this.cycles=Array.isArray(t.cycles)?[...t.cycles]:[],this.catalogAvailable=!!t.catalogAvailable,this.catalogProducts=Array.isArray(t.catalogProducts)?[...t.catalogProducts]:[]},onCatalogProductSelected(){const t=this.planForm.product_id;if(!t)return;const s=this.catalogProducts.find(e=>e.id===t);s&&(!this.planForm.code&&s.sku&&(this.planForm.code=String(s.sku).toLowerCase()),!this.planForm.name&&s.name&&(this.planForm.name=s.name),!this.planForm.price&&s.unit_price!==void 0&&(this.planForm.price=Number(s.unit_price)),s.currency_code&&(this.planForm.currency_code=s.currency_code))},async refreshAll(){this.loading=!0,await this.$store.dispatch("fetchAll"),this.syncFromStore()},goTab(t){this.activeTab=t,this.$store.commit("SET_TAB",t),this.$router.push(`/${t}`)},onSubPageChange(t){this.subPage=Number(t?.detail?.page)||1},onSubPerPageChange(t){this.subPerPage=Number(t?.detail?.perPage)||20,this.subPage=1},onPlanPageChange(t){this.planPage=Number(t?.detail?.page)||1},onPlanPerPageChange(t){this.planPerPage=Number(t?.detail?.perPage)||20,this.planPage=1},onCyclePageChange(t){this.cyclePage=Number(t?.detail?.page)||1},onCyclePerPageChange(t){this.cyclePerPage=Number(t?.detail?.perPage)||20,this.cyclePage=1},async submitPlan(){await this.$store.dispatch("createPlan",{...this.planForm}),this.syncFromStore(),this.planModalOpen=!1},async submitSubscription(){await this.$store.dispatch("createSubscription",{...this.subForm}),this.syncFromStore(),this.subModalOpen=!1},async renewSub(t){await this.$store.dispatch("renewSubscription",t),this.syncFromStore()},async cancelSub(t){await this.$store.dispatch("cancelSubscription",t),this.syncFromStore()}},mounted(){const t=(window.location.hash||"").replace(/^#\/?/,"").split("?")[0];["subscriptions","plans","cycles"].includes(t)&&(this.activeTab=t,this.$store.commit("SET_TAB",t)),this.refreshAll()}});n.use(o),n.use(d),n.mount("#melodi-subscription-app")}document.readyState==="loading"?document.addEventListener("DOMContentLoaded",l):l();
 //# sourceMappingURL=app.js.map
