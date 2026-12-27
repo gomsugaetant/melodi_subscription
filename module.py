@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from core.module import ApplicationModule, Permission
+from core.module import ApplicationModule, Perm
 from modules.melodi_subscription.controllers import SubscriptionAPIController, SubscriptionWebController
 from modules.melodi_subscription.services import SubscriptionPlanService, SubscriptionService
 
@@ -16,11 +16,10 @@ class SubscriptionModule(ApplicationModule):
     def __init__(self) -> None:
         super().__init__(name="melodi_subscription", router_name="melodi_subscription")
 
-    def _get_permissions(self) -> list[Permission]:
-        return [
-            Permission(self, "subscription:read", description="Consulter les plans, abonnements et cycles"),
-            Permission(self, "subscription:write", description="Créer, renouveler, modifier et résilier des abonnements"),
-        ]
+    permissions = [
+        Perm("subscription:read", description="Consulter les plans, abonnements et cycles"),
+        Perm("subscription:write", description="Créer, renouveler, modifier et résilier des abonnements"),
+    ]
 
     async def run_dev_migrations(self) -> None:
         from modules.melodi_subscription.models import (
@@ -187,7 +186,6 @@ class SubscriptionModule(ApplicationModule):
             await session.commit()
 
     async def load(self) -> None:
-        self.permissions = self._get_permissions()
         await self.run_dev_migrations()
         self._register_actions()
         self._register_routes()
