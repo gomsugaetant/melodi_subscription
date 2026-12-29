@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Module de base autonome de gestion des plans, abonnements récurrents, renouvellements, prorata et droits (entitlements).",
   "author": "Byt3Lab",
-  "depends": ["base"],
+  "depends": ["melodi_product"],
   "depends_python": [],
   "commercial": {
     "enabled": false,
